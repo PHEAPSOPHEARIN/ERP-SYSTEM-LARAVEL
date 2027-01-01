@@ -7,6 +7,14 @@ use Illuminate\Http\Request;
 
 class EnsureRole
 {
+    public const ADMINS = 'role:super-admin,admin';
+
+    public const MANAGERS = self::ADMINS.',manager';
+
+    public const WRITERS = self::MANAGERS.',editor';
+
+    public const READERS = self::WRITERS.',viewer';
+
     public function handle(Request $request, Closure $next, string ...$roles)
     {
         $user = $request->user();

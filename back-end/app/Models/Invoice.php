@@ -2,13 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
+use Database\Factories\InvoiceFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Invoice extends Model
 {
-    protected $fillable = ["number", "sales_order_id", "customer_id", "amount", "status", "paid_at"];
+    /** @use HasFactory<InvoiceFactory> */
+    use HasFactory, HasPublicUuid;
 
-    protected $casts = ["amount" => "float", "paid_at" => "datetime"];
+    protected $fillable = ['number', 'sales_order_id', 'customer_id', 'amount', 'status', 'paid_at'];
+
+    protected $casts = ['amount' => 'float', 'paid_at' => 'datetime'];
 
     public function customer()
     {

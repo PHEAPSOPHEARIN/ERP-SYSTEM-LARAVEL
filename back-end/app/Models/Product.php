@@ -2,20 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Product extends Model
 {
-    protected $fillable = ["sku", "name", "unit", "cost_price", "sale_price", "reorder_level"];
+    /** @use HasFactory<ProductFactory> */
+    use HasFactory, HasPublicUuid;
 
-    protected $attributes = ["stock_qty" => 0];
+    protected $fillable = ['sku', 'name', 'unit', 'cost_price', 'sale_price', 'reorder_level'];
 
-    protected $casts = ["cost_price" => "float", "sale_price" => "float", "stock_qty" => "integer", "reorder_level" => "integer"];
+    protected $attributes = ['stock_qty' => 0];
 
-    /** The only way stock changes, so every change leaves a movement record. */
-    public function moveStock(int $qty, string $reference, ?string $note = null): void
-    {
-        $this->increment("stock_qty", $qty);
-        StockMovement::create(["product_id" => $this->id, "qty" => $qty, "reference" => $reference, "note" => $note]);
-    }
+    protected $casts = ['cost_price' => 'float', 'sale_price' => 'float', 'stock_qty' => 'integer', 'reorder_level' => 'integer'];
 }

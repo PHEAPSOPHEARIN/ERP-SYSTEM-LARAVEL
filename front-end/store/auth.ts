@@ -4,6 +4,7 @@ import api from '@/lib/api';
 
 interface User {
   id: number;
+  uuid: string;
   name: string;
   email: string;
   role: string;

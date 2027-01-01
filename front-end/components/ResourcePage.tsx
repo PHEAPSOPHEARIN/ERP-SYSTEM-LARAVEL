@@ -42,7 +42,7 @@ export default function ResourcePage({ resource }: { resource: Resource }) {
   };
 
   const act = (action: Action, row: Row) => {
-    const url = `/${resource.endpoint}/${row.id}/${action.path}`;
+    const url = `/${resource.endpoint}/${row.uuid}/${action.path}`;
     if (action.fields) setDialog({ title: `${action.label}: ${row.name}`, url, method: 'post', fields: action.fields });
     else if (!action.confirm || window.confirm(action.confirm)) run(() => api.post(url));
   };
@@ -89,10 +89,10 @@ export default function ResourcePage({ resource }: { resource: Resource }) {
                   {writable && !resource.locked?.(row) && (
                     <>
                       {resource.edit && (
-                        <button onClick={() => setDialog({ title: `កែប្រែ: ${resource.title}`, url: `/${resource.endpoint}/${row.id}`, method: 'patch', fields: resource.fields!.filter((f) => !f.createOnly), record: row })} className="text-gray-600 hover:underline">កែ</button>
+                        <button onClick={() => setDialog({ title: `កែប្រែ: ${resource.title}`, url: `/${resource.endpoint}/${row.uuid}`, method: 'patch', fields: resource.fields!.filter((f) => !f.createOnly), record: row })} className="text-gray-600 hover:underline">កែ</button>
                       )}
                       {resource.remove && (
-                        <button disabled={busy} onClick={() => window.confirm('លុបទិន្នន័យនេះ?') && run(() => api.delete(`/${resource.endpoint}/${row.id}`))} className="text-red-500 hover:underline">លុប</button>
+                        <button disabled={busy} onClick={() => window.confirm('លុបទិន្នន័យនេះ?') && run(() => api.delete(`/${resource.endpoint}/${row.uuid}`))} className="text-red-500 hover:underline">លុប</button>
                       )}
                     </>
                   )}

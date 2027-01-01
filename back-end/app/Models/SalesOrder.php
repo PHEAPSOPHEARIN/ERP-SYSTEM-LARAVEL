@@ -2,13 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
+use Database\Factories\SalesOrderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class SalesOrder extends Model
 {
-    protected $fillable = ["number", "customer_id", "status", "total"];
+    /** @use HasFactory<SalesOrderFactory> */
+    use HasFactory, HasPublicUuid;
 
-    protected $casts = ["total" => "float"];
+    protected $fillable = ['number', 'customer_id', 'status', 'total'];
+
+    protected $casts = ['total' => 'float'];
 
     public function customer()
     {
