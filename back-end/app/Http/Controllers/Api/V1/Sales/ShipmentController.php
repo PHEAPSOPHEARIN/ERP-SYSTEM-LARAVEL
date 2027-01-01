@@ -3,26 +3,26 @@
 namespace App\Http\Controllers\Api\V1\Sales;
 
 use App\Http\Controllers\Controller;
-use App\Models\Shipment;
+use App\Http\Resources\Api\V1\Sales\ShipmentResource;
 use App\Services\Sales\ShipmentService;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class ShipmentController extends Controller
 {
     public function __construct(private ShipmentService $shipments) {}
 
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return $this->shipments->list();
+        return ShipmentResource::collection($this->shipments->list());
     }
 
-    public function ship(string $uuid): Shipment
+    public function ship(string $uuid): ShipmentResource
     {
-        return $this->shipments->ship($uuid);
+        return ShipmentResource::make($this->shipments->ship($uuid));
     }
 
-    public function deliver(string $uuid): Shipment
+    public function deliver(string $uuid): ShipmentResource
     {
-        return $this->shipments->deliver($uuid);
+        return ShipmentResource::make($this->shipments->deliver($uuid));
     }
 }

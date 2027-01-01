@@ -3,26 +3,18 @@
 namespace App\Http\Controllers\Api\V1\Hr;
 
 use App\Http\Controllers\Api\V1\CrudController;
+use App\Http\Requests\Api\V1\Hr\EmployeeRequest;
+use App\Http\Resources\Api\V1\Hr\EmployeeResource;
 use App\Services\Hr\EmployeeService;
-use Illuminate\Database\Eloquent\Model;
 
 class EmployeeController extends CrudController
 {
+    protected string $request = EmployeeRequest::class;
+
+    protected string $resource = EmployeeResource::class;
+
     public function __construct(EmployeeService $service)
     {
         parent::__construct($service);
-    }
-
-    protected function rules(?Model $record): array
-    {
-        return [
-            'name' => 'required|string|max:255',
-            'position' => 'nullable|string|max:100',
-            'department' => 'nullable|string|max:100',
-            'phone' => 'nullable|string|max:50',
-            'salary' => 'required|numeric|min:0',
-            'hired_at' => 'nullable|date',
-            'status' => 'required|in:active,inactive',
-        ];
     }
 }

@@ -3,23 +3,18 @@
 namespace App\Http\Controllers\Api\V1\Purchasing;
 
 use App\Http\Controllers\Api\V1\CrudController;
+use App\Http\Requests\Api\V1\Purchasing\SupplierRequest;
+use App\Http\Resources\Api\V1\Purchasing\SupplierResource;
 use App\Services\Purchasing\SupplierService;
-use Illuminate\Database\Eloquent\Model;
 
 class SupplierController extends CrudController
 {
+    protected string $request = SupplierRequest::class;
+
+    protected string $resource = SupplierResource::class;
+
     public function __construct(SupplierService $service)
     {
         parent::__construct($service);
-    }
-
-    protected function rules(?Model $record): array
-    {
-        return [
-            'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:50',
-            'email' => 'nullable|email',
-            'address' => 'nullable|string|max:255',
-        ];
     }
 }
