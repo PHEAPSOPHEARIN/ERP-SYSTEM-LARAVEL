@@ -26,7 +26,8 @@ export type Resource = {
   endpoint: string;
   read: Level;
   write: Level;
-  columns: [string, (row: Row) => string | number | null | undefined][];
+  /** Label, value, and how to show it: money is right-aligned, status is a badge, wrap may break onto lines. */
+  columns: [string, (row: Row) => string | number | null | undefined, ('money' | 'status' | 'wrap')?][];
   fields?: Field[];
   /** Orders have product lines; this is the product price used as the default. */
   itemPrice?: 'sale_price' | 'cost_price';
@@ -48,8 +49,11 @@ const LEVELS: Record<Level, string[]> = {
 
 export const can = (role: string | undefined, level: Level) => !!role && LEVELS[level].includes(role);
 
-export const money = (n: unknown) =>
-  `$${Number(n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const money = (n: unknown) => {
+  const value = Number(n ?? 0);
+  const digits = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${value < 0 ? '-' : ''}$${digits}`;
+};
 
 const day = (v?: string | null) => (v ? v.slice(0, 10) : '');
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
@@ -65,15 +69,15 @@ const contactColumns: Resource['columns'] = [
   ['ឈ្មោះ', (r) => r.name],
   ['ទូរស័ព្ទ', (r) => r.phone],
   ['Email', (r) => r.email],
-  ['អាសយដ្ឋាន', (r) => r.address],
+  ['អាសយដ្ឋាន', (r) => r.address, 'wrap'],
 ];
 
 export const RESOURCES: Record<string, Resource> = {
   transactions: {
     title: 'ចំណូល/ចំណាយ Ledger', endpoint: 'transactions', read: 'managers', write: 'managers',
     columns: [
-      ['កាលបរិច្ឆេទ', (r) => day(r.date)], ['ប្រភេទ', (r) => r.type], ['ចំណាត់ថ្នាក់', (r) => r.category],
-      ['ចំនួនទឹកប្រាក់', (r) => money(r.amount)], ['ពិពណ៌នា', (r) => r.description],
+      ['កាលបរិច្ឆេទ', (r) => day(r.date)], ['ប្រភេទ', (r) => r.type, 'status'], ['ចំណាត់ថ្នាក់', (r) => r.category],
+      ['ចំនួនទឹកប្រាក់', (r) => money(r.amount), 'money'], ['ពិពណ៌នា', (r) => r.description, 'wrap'],
     ],
     fields: [
       { name: 'date', label: 'កាលបរិច្ឆេទ Date', type: 'date', initial: today() },
@@ -88,7 +92,7 @@ export const RESOURCES: Record<string, Resource> = {
     title: 'វិក្កយបត្រ Invoices', endpoint: 'invoices', read: 'managers', write: 'managers',
     columns: [
       ['លេខ', (r) => r.number], ['អតិថិជន', (r) => r.customer?.name], ['ការបញ្ជាទិញ', (r) => r.sales_order?.number],
-      ['ចំនួនទឹកប្រាក់', (r) => money(r.amount)], ['ស្ថានភាព', (r) => r.status], ['ថ្ងៃចេញ', (r) => day(r.created_at)],
+      ['ចំនួនទឹកប្រាក់', (r) => money(r.amount), 'money'], ['ស្ថានភាព', (r) => r.status, 'status'], ['ថ្ងៃចេញ', (r) => day(r.created_at)],
     ],
     actions: [{ label: 'បានទូទាត់ Paid', path: 'pay', when: (r) => r.status === 'unpaid', confirm: 'កត់ត្រាថាបានទូទាត់?' }],
   },
@@ -97,7 +101,7 @@ export const RESOURCES: Record<string, Resource> = {
     columns: [
       ['SKU', (r) => r.sku], ['ឈ្មោះ', (r) => r.name],
       ['ស្តុក', (r) => `${r.stock_qty} ${r.unit}${r.stock_qty <= r.reorder_level ? ' ⚠️' : ''}`],
-      ['ថ្លៃដើម', (r) => money(r.cost_price)], ['ថ្លៃលក់', (r) => money(r.sale_price)],
+      ['ថ្លៃដើម', (r) => money(r.cost_price), 'money'], ['ថ្លៃលក់', (r) => money(r.sale_price), 'money'],
     ],
     fields: [
       { name: 'sku', label: 'SKU' },
@@ -124,8 +128,8 @@ export const RESOURCES: Record<string, Resource> = {
   'sales-orders': {
     title: 'ការបញ្ជាទិញ Sales Orders', endpoint: 'sales-orders', read: 'readers', write: 'writers',
     columns: [
-      ['លេខ', (r) => r.number], ['អតិថិជន', (r) => r.customer?.name], ['ទំនិញ', lines],
-      ['សរុប', (r) => money(r.total)], ['ស្ថានភាព', (r) => r.status],
+      ['លេខ', (r) => r.number], ['អតិថិជន', (r) => r.customer?.name], ['ទំនិញ', lines, 'wrap'],
+      ['សរុប', (r) => money(r.total), 'money'], ['ស្ថានភាព', (r) => r.status, 'status'],
     ],
     fields: [{ name: 'customer_id', label: 'អតិថិជន Customer', type: 'select', source: 'customers' }],
     itemPrice: 'sale_price', create: true,
@@ -138,7 +142,7 @@ export const RESOURCES: Record<string, Resource> = {
     title: 'បុគ្គលិក Employees', endpoint: 'employees', read: 'managers', write: 'managers',
     columns: [
       ['ឈ្មោះ', (r) => r.name], ['តួនាទី', (r) => r.position], ['ផ្នែក', (r) => r.department],
-      ['ប្រាក់ខែ', (r) => money(r.salary)], ['ចូលធ្វើការ', (r) => day(r.hired_at)], ['ស្ថានភាព', (r) => r.status],
+      ['ប្រាក់ខែ', (r) => money(r.salary), 'money'], ['ចូលធ្វើការ', (r) => day(r.hired_at)], ['ស្ថានភាព', (r) => r.status, 'status'],
     ],
     fields: [
       { name: 'name', label: 'ឈ្មោះ Name' },
@@ -154,9 +158,9 @@ export const RESOURCES: Record<string, Resource> = {
   payrolls: {
     title: 'ប្រាក់ខែ Payroll', endpoint: 'payrolls', read: 'managers', write: 'managers',
     columns: [
-      ['ខែ', (r) => r.period], ['បុគ្គលិក', (r) => r.employee?.name], ['មូលដ្ឋាន', (r) => money(r.basic)],
-      ['រង្វាន់', (r) => money(r.bonus)], ['កាត់', (r) => money(r.deduction)], ['សុទ្ធ', (r) => money(r.net)],
-      ['ស្ថានភាព', (r) => r.status],
+      ['ខែ', (r) => r.period], ['បុគ្គលិក', (r) => r.employee?.name], ['មូលដ្ឋាន', (r) => money(r.basic), 'money'],
+      ['រង្វាន់', (r) => money(r.bonus), 'money'], ['កាត់', (r) => money(r.deduction), 'money'], ['សុទ្ធ', (r) => money(r.net), 'money'],
+      ['ស្ថានភាព', (r) => r.status, 'status'],
     ],
     fields: [
       { name: 'employee_id', label: 'បុគ្គលិក Employee', type: 'select', source: 'employees' },
@@ -174,8 +178,8 @@ export const RESOURCES: Record<string, Resource> = {
   'purchase-orders': {
     title: 'ការទិញចូល Purchase Orders', endpoint: 'purchase-orders', read: 'readers', write: 'writers',
     columns: [
-      ['លេខ', (r) => r.number], ['អ្នកផ្គត់ផ្គង់', (r) => r.supplier?.name], ['ទំនិញ', lines],
-      ['សរុប', (r) => money(r.total)], ['ស្ថានភាព', (r) => r.status],
+      ['លេខ', (r) => r.number], ['អ្នកផ្គត់ផ្គង់', (r) => r.supplier?.name], ['ទំនិញ', lines, 'wrap'],
+      ['សរុប', (r) => money(r.total), 'money'], ['ស្ថានភាព', (r) => r.status, 'status'],
     ],
     fields: [{ name: 'supplier_id', label: 'អ្នកផ្គត់ផ្គង់ Supplier', type: 'select', source: 'suppliers' }],
     itemPrice: 'cost_price', create: true,
@@ -188,8 +192,8 @@ export const RESOURCES: Record<string, Resource> = {
     title: 'ដឹកជញ្ជូន Shipments', endpoint: 'shipments', read: 'readers', write: 'writers',
     columns: [
       ['ការបញ្ជាទិញ', (r) => r.sales_order?.number], ['អតិថិជន', (r) => r.sales_order?.customer?.name],
-      ['បញ្ជីវេចខ្ចប់', (r) => r.sales_order && lines(r.sales_order)], ['អាសយដ្ឋាន', (r) => r.address],
-      ['ស្ថានភាព', (r) => r.status],
+      ['បញ្ជីវេចខ្ចប់', (r) => r.sales_order && lines(r.sales_order), 'wrap'], ['អាសយដ្ឋាន', (r) => r.address, 'wrap'],
+      ['ស្ថានភាព', (r) => r.status, 'status'],
     ],
     actions: [
       { label: 'ដឹកចេញ Ship', path: 'ship', when: (r) => r.status === 'pending' },
@@ -200,7 +204,7 @@ export const RESOURCES: Record<string, Resource> = {
     title: 'អ្នកប្រើប្រាស់ Users', endpoint: 'users', read: 'managers', write: 'admins',
     columns: [
       ['ឈ្មោះ', (r) => r.name], ['Email', (r) => r.email], ['Role', (r) => r.role],
-      ['សកម្ម', (r) => (r.is_active ? 'yes' : 'no')],
+      ['សកម្ម', (r) => (r.is_active ? 'yes' : 'no'), 'status'],
     ],
     fields: [
       { name: 'name', label: 'ឈ្មោះ Name' },
@@ -212,9 +216,9 @@ export const RESOURCES: Record<string, Resource> = {
 };
 
 export const MODULES = [
-  { name: 'ហិរញ្ញវត្ថុ & គណនេយ្យ', en: 'Finance', color: 'bg-green-50 border-green-300 text-green-800', items: ['transactions', 'invoices'] },
-  { name: 'ស្តុក & ឃ្លាំងទំនិញ', en: 'Inventory', color: 'bg-amber-50 border-amber-300 text-amber-800', items: ['products'] },
-  { name: 'ការលក់ & CRM', en: 'Sales & CRM', color: 'bg-blue-50 border-blue-300 text-blue-800', items: ['customers', 'sales-orders'] },
-  { name: 'ធនធានមនុស្ស & ប្រាក់ខែ', en: 'HR & Payroll', color: 'bg-purple-50 border-purple-300 text-purple-800', items: ['employees', 'payrolls'] },
-  { name: 'ការបញ្ជាទិញ & ដឹកជញ្ជូន', en: 'Supply Chain', color: 'bg-teal-50 border-teal-300 text-teal-800', items: ['suppliers', 'purchase-orders', 'shipments'] },
+  { name: 'ហិរញ្ញវត្ថុ & គណនេយ្យ', en: 'Finance', color: 'bg-green-50 border-green-300 text-green-800', dot: 'bg-green-500', items: ['transactions', 'invoices'] },
+  { name: 'ស្តុក & ឃ្លាំងទំនិញ', en: 'Inventory', color: 'bg-amber-50 border-amber-300 text-amber-800', dot: 'bg-amber-500', items: ['products'] },
+  { name: 'ការលក់ & CRM', en: 'Sales & CRM', color: 'bg-blue-50 border-blue-300 text-blue-800', dot: 'bg-blue-500', items: ['customers', 'sales-orders'] },
+  { name: 'ធនធានមនុស្ស & ប្រាក់ខែ', en: 'HR & Payroll', color: 'bg-purple-50 border-purple-300 text-purple-800', dot: 'bg-purple-500', items: ['employees', 'payrolls'] },
+  { name: 'ការបញ្ជាទិញ & ដឹកជញ្ជូន', en: 'Supply Chain', color: 'bg-teal-50 border-teal-300 text-teal-800', dot: 'bg-teal-500', items: ['suppliers', 'purchase-orders', 'shipments'] },
 ];

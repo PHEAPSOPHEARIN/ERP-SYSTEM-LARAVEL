@@ -1,11 +1,16 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import StatusBadge from '@/components/StatusBadge';
+import { ICONS } from '@/components/icons';
 import api, { errorMessage } from '@/lib/api';
 import { Action, Field, Resource, Row, can, money } from '@/lib/modules';
 import { useAuthStore } from '@/store/auth';
 
 type Dialog = { title: string; url: string; method: 'post' | 'patch'; fields: Field[]; record?: Row; items?: Resource['itemPrice'] };
+
+const PAGE_SIZE = 15;
 
 export default function ResourcePage({ resource }: { resource: Resource }) {
   const role = useAuthStore((s) => s.user?.role);
@@ -14,6 +19,7 @@ export default function ResourcePage({ resource }: { resource: Resource }) {
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(0);
   const writable = can(role, resource.write);
 
   const load = useCallback(async () => {
@@ -51,59 +57,102 @@ export default function ResourcePage({ resource }: { resource: Resource }) {
     resource.columns.map(([, value]) => value(row)).join(' ').toLowerCase().includes(search.toLowerCase()),
   );
 
+  const Icon = ICONS[resource.endpoint];
+  const pages = Math.max(1, Math.ceil((shown?.length ?? 0) / PAGE_SIZE));
+  // Deleting or searching can leave the current page past the end.
+  const current = Math.min(page, pages - 1);
+  const visible = shown?.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="text-2xl font-semibold">{resource.title}</h2>
-        <div className="flex gap-2">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ស្វែងរក Search…" className="border rounded-lg px-3 py-2 text-sm" />
+    <div className="animate-fade-up">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/25">
+            <Icon size={20} />
+          </span>
+          <div>
+            <h2 className="text-2xl font-bold">{resource.title}</h2>
+            <p className="text-xs text-slate-500">{rows ? `${rows.length} records` : 'កំពុងផ្ទុក…'}</p>
+          </div>
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} aria-label="Search" placeholder="ស្វែងរក Search…" className="input pl-9" />
+          </div>
           {writable && resource.create && (
             <button
               onClick={() => setDialog({ title: `បន្ថែម: ${resource.title}`, url: `/${resource.endpoint}`, method: 'post', fields: resource.fields ?? [], items: resource.itemPrice })}
-              className="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm hover:bg-blue-700"
+              className="btn-primary shrink-0"
             >
-              + បន្ថែម
+              <Plus size={16} />
+              បន្ថែម
             </button>
           )}
         </div>
       </div>
 
-      {error && <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>}
+      {error && <div className="alert-error mb-4">{error}</div>}
 
-      <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500 text-left">
-            <tr>
-              {resource.columns.map(([label]) => <th key={label} className="px-4 py-3 font-medium">{label}</th>)}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {shown?.map((row) => (
-              <tr key={row.id} className="border-t">
-                {resource.columns.map(([label, value]) => <td key={label} className="px-4 py-3">{value(row) || (value(row) === 0 ? 0 : '—')}</td>)}
-                <td className="px-4 py-3 text-right whitespace-nowrap space-x-3">
-                  {writable && resource.actions?.filter((a) => a.when(row)).map((a) => (
-                    <button key={a.path} disabled={busy} onClick={() => act(a, row)} className="text-blue-600 hover:underline disabled:opacity-50">{a.label}</button>
-                  ))}
-                  {writable && !resource.locked?.(row) && (
-                    <>
-                      {resource.edit && (
-                        <button onClick={() => setDialog({ title: `កែប្រែ: ${resource.title}`, url: `/${resource.endpoint}/${row.uuid}`, method: 'patch', fields: resource.fields!.filter((f) => !f.createOnly), record: row })} className="text-gray-600 hover:underline">កែ</button>
-                      )}
-                      {resource.remove && (
-                        <button disabled={busy} onClick={() => window.confirm('លុបទិន្នន័យនេះ?') && run(() => api.delete(`/${resource.endpoint}/${row.uuid}`))} className="text-red-500 hover:underline">លុប</button>
-                      )}
-                    </>
-                  )}
-                </td>
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50/80 text-left text-xs text-slate-500">
+              <tr>
+                {resource.columns.map(([label, , kind]) => <th key={label} className={`whitespace-nowrap px-4 py-3 font-semibold ${kind === 'money' ? 'text-right' : ''}`}>{label}</th>)}
+                <th />
               </tr>
-            ))}
-            {!shown?.length && (
-              <tr><td colSpan={resource.columns.length + 1} className="px-4 py-8 text-center text-gray-400">{rows ? 'មិនមានទិន្នន័យ' : 'កំពុងផ្ទុក…'}</td></tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {visible?.map((row) => (
+                <tr key={row.id} className="transition-colors hover:bg-indigo-50/40">
+                  {resource.columns.map(([label, value, kind]) => {
+                    const text = value(row) || (value(row) === 0 ? 0 : '—');
+                    return (
+                      <td key={label} className={`px-4 py-3 ${kind === 'wrap' ? 'min-w-48' : 'whitespace-nowrap'} ${kind === 'money' ? 'text-right font-medium tabular-nums' : ''}`}>
+                        {kind === 'status' && text !== '—' ? <StatusBadge value={String(text)} /> : text}
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      {writable && resource.actions?.filter((a) => a.when(row)).map((a) => (
+                        <button key={a.path} disabled={busy} onClick={() => act(a, row)} className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50">{a.label}</button>
+                      ))}
+                      {writable && !resource.locked?.(row) && (
+                        <>
+                          {resource.edit && (
+                            <button aria-label="កែ Edit" title="កែ Edit" onClick={() => setDialog({ title: `កែប្រែ: ${resource.title}`, url: `/${resource.endpoint}/${row.uuid}`, method: 'patch', fields: resource.fields!.filter((f) => !f.createOnly), record: row })} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><Pencil size={15} /></button>
+                          )}
+                          {resource.remove && (
+                            <button aria-label="លុប Delete" title="លុប Delete" disabled={busy} onClick={() => window.confirm('លុបទិន្នន័យនេះ?') && run(() => api.delete(`/${resource.endpoint}/${row.uuid}`))} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!rows && !error && [0, 1, 2, 3, 4].map((i) => (
+                <tr key={i}><td colSpan={resource.columns.length + 1} className="px-4 py-3"><div className="skeleton h-5" /></td></tr>
+              ))}
+              {rows && !shown?.length && (
+                <tr><td colSpan={resource.columns.length + 1} className="px-4 py-12 text-center text-slate-400"><Icon size={32} className="mx-auto mb-2 opacity-40" />មិនមានទិន្នន័យ</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {pages > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            <span className="tabular-nums">{current * PAGE_SIZE + 1}–{current * PAGE_SIZE + (visible?.length ?? 0)} / {shown?.length}</span>
+            <div className="flex items-center gap-2">
+              <button aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)} className="btn-secondary p-1.5"><ChevronLeft size={16} /></button>
+              <span className="tabular-nums">{current + 1} / {pages}</span>
+              <button aria-label="Next page" disabled={current === pages - 1} onClick={() => setPage(current + 1)} className="btn-secondary p-1.5"><ChevronRight size={16} /></button>
+            </div>
+          </div>
+        )}
       </div>
 
       {dialog && <FormDialog dialog={dialog} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); setError(''); load(); }} />}
@@ -118,7 +167,7 @@ const initialValue = (field: Field, record?: Row) => {
   return field.initial ?? (field.type === 'select' && !field.source ? field.options![0][0] : '');
 };
 
-const inputClass = 'w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500';
+const inputClass = 'input';
 
 function FormDialog({ dialog, onClose, onSaved }: { dialog: Dialog; onClose: () => void; onSaved: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -139,6 +188,12 @@ function FormDialog({ dialog, onClose, onSaved }: { dialog: Dialog; onClose: () 
     );
   }, [dialog]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const setItem = (index: number, patch: Partial<(typeof items)[number]>) =>
     setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
@@ -156,10 +211,13 @@ function FormDialog({ dialog, onClose, onSaved }: { dialog: Dialog; onClose: () 
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-10">
-      <form onSubmit={submit} className="bg-white rounded-2xl shadow-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-4">
-        <h3 className="text-lg font-semibold">{dialog.title}</h3>
-        {error && <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>}
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-lg animate-scale-in space-y-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="text-lg font-bold">{dialog.title}</h3>
+          <button type="button" onClick={onClose} aria-label="បិទ Close" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
+        </div>
+        {error && <div className="alert-error">{error}</div>}
 
         {dialog.fields.map((f) => (
           <label key={f.name} className="block text-sm font-medium">
@@ -181,7 +239,7 @@ function FormDialog({ dialog, onClose, onSaved }: { dialog: Dialog; onClose: () 
           <div className="space-y-2">
             <p className="text-sm font-medium">ទំនិញ · ចំនួន · តម្លៃ</p>
             {items.map((item, i) => (
-              <div key={i} className="flex gap-2">
+              <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
                 <select
                   required
                   value={item.product_id}
@@ -191,19 +249,19 @@ function FormDialog({ dialog, onClose, onSaved }: { dialog: Dialog; onClose: () 
                   <option value="">— ទំនិញ —</option>
                   {lists.products?.map((p) => <option key={p.id} value={p.id}>{p.name} (ស្តុក {p.stock_qty})</option>)}
                 </select>
-                <input type="number" min="1" step="1" required value={item.qty} onChange={(e) => setItem(i, { qty: e.target.value })} className="border rounded-lg px-2 w-20" />
-                <input type="number" min="0" step="any" required value={item.price} onChange={(e) => setItem(i, { price: e.target.value })} className="border rounded-lg px-2 w-24" />
+                <input type="number" min="1" step="1" required aria-label="ចំនួន" placeholder="ចំនួន" value={item.qty} onChange={(e) => setItem(i, { qty: e.target.value })} className="input w-20 px-2" />
+                <input type="number" min="0" step="any" required aria-label="តម្លៃ" placeholder="តម្លៃ" value={item.price} onChange={(e) => setItem(i, { price: e.target.value })} className="input w-24 px-2" />
                 {items.length > 1 && <button type="button" onClick={() => setItems(items.filter((_, x) => x !== i))} className="text-red-500">✕</button>}
               </div>
             ))}
-            <button type="button" onClick={() => setItems([...items, { product_id: '', qty: '1', price: '' }])} className="text-sm text-blue-600 hover:underline">+ បន្ថែមទំនិញ</button>
+            <button type="button" onClick={() => setItems([...items, { product_id: '', qty: '1', price: '' }])} className="text-sm font-medium text-indigo-600 hover:underline">+ បន្ថែមទំនិញ</button>
             <p className="text-right font-semibold">សរុប {money(items.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0))}</p>
           </div>
         )}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border">បិទ</button>
-          <button disabled={saving} className="px-4 py-2 rounded-lg bg-blue-600 text-white disabled:opacity-50">{saving ? 'កំពុងរក្សាទុក…' : 'រក្សាទុក'}</button>
+          <button type="button" onClick={onClose} className="btn-secondary">បិទ</button>
+          <button disabled={saving} className="btn-primary">{saving ? 'កំពុងរក្សាទុក…' : 'រក្សាទុក'}</button>
         </div>
       </form>
     </div>

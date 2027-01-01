@@ -29,5 +29,9 @@ api.interceptors.response.use(
 
 export default api;
 
-export const errorMessage = (err: unknown): string =>
-  axios.isAxiosError(err) ? (err.response?.data?.message ?? err.message) : 'Something went wrong';
+export const errorMessage = (err: unknown): string => {
+  if (!axios.isAxiosError(err)) return 'Something went wrong';
+  // No response at all means the request never reached the API.
+  if (!err.response) return `Cannot reach the server at ${api.defaults.baseURL}. Is the back end running?`;
+  return err.response.data?.message ?? err.message;
+};

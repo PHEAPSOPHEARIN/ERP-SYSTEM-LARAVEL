@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import api from '@/lib/api';
+import api, { errorMessage } from '@/lib/api';
 
 interface User {
   id: number;
@@ -35,7 +35,7 @@ export const useAuthStore = create<AuthState>()(
           localStorage.setItem('access_token', data.access_token);
           set({ user: data.user, token: data.access_token, isLoading: false });
         } catch (err: any) {
-          set({ error: err.response?.data?.message ?? 'Login failed', isLoading: false });
+          set({ error: errorMessage(err), isLoading: false });
           throw err;
         }
       },
@@ -47,7 +47,7 @@ export const useAuthStore = create<AuthState>()(
           localStorage.setItem('access_token', data.access_token);
           set({ user: data.user, token: data.access_token, isLoading: false });
         } catch (err: any) {
-          set({ error: err.response?.data?.message ?? 'Registration failed', isLoading: false });
+          set({ error: errorMessage(err), isLoading: false });
           throw err;
         }
       },
