@@ -3,31 +3,26 @@
 namespace App\Http\Controllers\Api\V1\System;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\System\UpdateUserRequest;
+use App\Http\Resources\Api\V1\System\UserResource;
 use App\Models\User;
 use App\Services\System\UserService;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
     public function __construct(private UserService $users) {}
 
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return $this->users->list();
+        return UserResource::collection($this->users->list());
     }
 
-    public function update(Request $request, User $user): User
+    public function update(UpdateUserRequest $request, User $user): UserResource
     {
-        $data = $request->validate([
-            'name' => 'sometimes|required|string|max:255',
-            'role' => ['sometimes', Rule::in(User::ROLES)],
-            'is_active' => 'sometimes|boolean',
-        ]);
-
-        return $this->users->update($request->user(), $user, $data);
+        return UserResource::make($this->users->update($request->user(), $user, $request->validated()));
     }
 
     public function destroy(Request $request, User $user): Response

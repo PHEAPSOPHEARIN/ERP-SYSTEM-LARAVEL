@@ -3,33 +3,23 @@
 namespace App\Http\Controllers\Api\V1\Hr;
 
 use App\Http\Controllers\Api\V1\CrudController;
-use App\Models\Payroll;
+use App\Http\Requests\Api\V1\Hr\PayrollRequest;
+use App\Http\Resources\Api\V1\Hr\PayrollResource;
 use App\Services\Hr\PayrollService;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\Rule;
 
 class PayrollController extends CrudController
 {
+    protected string $request = PayrollRequest::class;
+
+    protected string $resource = PayrollResource::class;
+
     public function __construct(private PayrollService $payrolls)
     {
         parent::__construct($payrolls);
     }
 
-    protected function rules(?Model $record): array
+    public function pay(string $uuid): PayrollResource
     {
-        return [
-            'employee_id' => ['required', 'exists:employees,id'],
-            'period' => [
-                'required', 'date_format:Y-m',
-                Rule::unique('payrolls')->where('employee_id', request('employee_id'))->ignore($record),
-            ],
-            'bonus' => 'nullable|numeric|min:0',
-            'deduction' => 'nullable|numeric|min:0',
-        ];
-    }
-
-    public function pay(string $uuid): Payroll
-    {
-        return $this->payrolls->pay($uuid);
+        return PayrollResource::make($this->payrolls->pay($uuid));
     }
 }

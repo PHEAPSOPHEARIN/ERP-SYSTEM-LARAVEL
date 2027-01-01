@@ -3,41 +3,33 @@
 namespace App\Http\Controllers\Api\V1\Sales;
 
 use App\Http\Controllers\Controller;
-use App\Models\SalesOrder;
+use App\Http\Requests\Api\V1\Sales\StoreSalesOrderRequest;
+use App\Http\Resources\Api\V1\Sales\SalesOrderResource;
 use App\Services\Sales\SalesOrderService;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class SalesOrderController extends Controller
 {
     public function __construct(private SalesOrderService $orders) {}
 
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return $this->orders->list();
+        return SalesOrderResource::collection($this->orders->list());
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreSalesOrderRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.qty' => 'required|integer|min:1',
-            'items.*.price' => 'required|numeric|min:0',
-        ]);
-
-        return response()->json($this->orders->create($data), 201);
+        return SalesOrderResource::make($this->orders->create($request->validated()))->response()->setStatusCode(201);
     }
 
-    public function confirm(string $uuid): SalesOrder
+    public function confirm(string $uuid): SalesOrderResource
     {
-        return $this->orders->confirm($uuid);
+        return SalesOrderResource::make($this->orders->confirm($uuid));
     }
 
-    public function cancel(string $uuid): SalesOrder
+    public function cancel(string $uuid): SalesOrderResource
     {
-        return $this->orders->cancel($uuid);
+        return SalesOrderResource::make($this->orders->cancel($uuid));
     }
 }

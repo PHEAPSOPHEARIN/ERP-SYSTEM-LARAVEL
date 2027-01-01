@@ -3,21 +3,21 @@
 namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Models\Invoice;
+use App\Http\Resources\Api\V1\Finance\InvoiceResource;
 use App\Services\Finance\InvoiceService;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class InvoiceController extends Controller
 {
     public function __construct(private InvoiceService $invoices) {}
 
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return $this->invoices->list();
+        return InvoiceResource::collection($this->invoices->list());
     }
 
-    public function pay(string $uuid): Invoice
+    public function pay(string $uuid): InvoiceResource
     {
-        return $this->invoices->pay($uuid);
+        return InvoiceResource::make($this->invoices->pay($uuid));
     }
 }

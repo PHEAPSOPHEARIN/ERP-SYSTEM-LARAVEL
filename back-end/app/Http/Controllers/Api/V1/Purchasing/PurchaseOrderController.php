@@ -3,41 +3,33 @@
 namespace App\Http\Controllers\Api\V1\Purchasing;
 
 use App\Http\Controllers\Controller;
-use App\Models\PurchaseOrder;
+use App\Http\Requests\Api\V1\Purchasing\StorePurchaseOrderRequest;
+use App\Http\Resources\Api\V1\Purchasing\PurchaseOrderResource;
 use App\Services\Purchasing\PurchaseOrderService;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PurchaseOrderController extends Controller
 {
     public function __construct(private PurchaseOrderService $orders) {}
 
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return $this->orders->list();
+        return PurchaseOrderResource::collection($this->orders->list());
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StorePurchaseOrderRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'supplier_id' => 'required|exists:suppliers,id',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.qty' => 'required|integer|min:1',
-            'items.*.price' => 'required|numeric|min:0',
-        ]);
-
-        return response()->json($this->orders->create($data), 201);
+        return PurchaseOrderResource::make($this->orders->create($request->validated()))->response()->setStatusCode(201);
     }
 
-    public function receive(string $uuid): PurchaseOrder
+    public function receive(string $uuid): PurchaseOrderResource
     {
-        return $this->orders->receive($uuid);
+        return PurchaseOrderResource::make($this->orders->receive($uuid));
     }
 
-    public function cancel(string $uuid): PurchaseOrder
+    public function cancel(string $uuid): PurchaseOrderResource
     {
-        return $this->orders->cancel($uuid);
+        return PurchaseOrderResource::make($this->orders->cancel($uuid));
     }
 }

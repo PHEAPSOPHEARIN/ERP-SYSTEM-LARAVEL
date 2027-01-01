@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Auth\LoginRequest;
+use App\Http\Requests\Api\V1\Auth\RegisterRequest;
+use App\Http\Resources\Api\V1\System\UserResource;
 use App\Models\User;
 use App\Services\Auth\AuthService;
 use Illuminate\Http\JsonResponse;
@@ -13,30 +16,24 @@ class AuthController extends Controller
 {
     public function __construct(private AuthService $auth) {}
 
-    public function register(Request $request): JsonResponse
+    public function register(RegisterRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|string|min:6',
-        ]);
-
-        return response()->json($this->auth->register($data), 201);
+        return response()->json($this->session($this->auth->register($request->validated())), 201);
     }
 
     /**
-     * @return array{user: User, access_token: string}
+     * @return array{user: UserResource, access_token: string}
      */
-    public function login(Request $request): array
+    public function login(LoginRequest $request): array
     {
-        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
+        $data = $request->validated();
 
-        return $this->auth->login($data['email'], $data['password']);
+        return $this->session($this->auth->login($data['email'], $data['password']));
     }
 
-    public function me(Request $request): User
+    public function me(Request $request): UserResource
     {
-        return $request->user();
+        return UserResource::make($request->user());
     }
 
     public function logout(Request $request): Response
@@ -44,5 +41,14 @@ class AuthController extends Controller
         $this->auth->logout($request->user());
 
         return response()->noContent();
+    }
+
+    /**
+     * @param  array{user: User, access_token: string}  $session
+     * @return array{user: UserResource, access_token: string}
+     */
+    private function session(array $session): array
+    {
+        return ['user' => UserResource::make($session['user']), 'access_token' => $session['access_token']];
     }
 }
