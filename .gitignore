@@ -1,0 +1,18 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Installed packages and build output
+node_modules/
+vendor/
+.next/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Editor, tool and system files
+.qodo/
+*.log
+.DS_Store
+Thumbs.db

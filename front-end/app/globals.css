@@ -1,0 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Segoe UI', 'Kantumruy Pro', 'Noto Sans Khmer', 'Leelawadee UI', system-ui, sans-serif;
+}
